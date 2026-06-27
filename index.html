@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Art Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      color: #888;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.6rem 1rem;
+      font-size: 1.1rem;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #f0f0f0;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #666; }
+
+    .theme-buttons {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    button.theme {
+      padding: 0.4rem 0.9rem;
+      border-radius: 20px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 0.8rem;
+      letter-spacing: 0.05em;
+      transition: all 0.15s;
+    }
+    button.theme:hover { border-color: #666; color: #fff; }
+    button.theme.active { border-color: currentColor; color: var(--tc); background: #111; }
+
+    button#copy-btn {
+      padding: 0.5rem 1.2rem;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+    button#copy-btn:hover { border-color: #666; color: #fff; }
+    button#copy-btn.copied { border-color: #4caf50; color: #4caf50; }
+
+    #output {
+      font-family: monospace;
+      font-size: clamp(0.55rem, 2vw, 1rem);
+      line-height: 1.1;
+      white-space: pre;
+      letter-spacing: 0.05em;
+      padding: 1.5rem;
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 900px;
+      min-height: 120px;
+      overflow-x: auto;
+      transition: color 0.3s;
+      word-break: keep-all;
+    }
+
+    #output.empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #333;
+      font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 0;
+    }
+
+    .row { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 900px; margin-bottom: 0.5rem; }
+    .row label { font-size: 0.8rem; color: #555; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+  <h1>ASCII Art Generator</h1>
+
+  <div class="controls">
+    <input type="text" id="text-input" placeholder="type something..." maxlength="12" autocomplete="off" spellcheck="false" />
+    <div class="theme-buttons" id="theme-buttons"></div>
+  </div>
+
+  <div class="row">
+    <span class="row label" id="char-count"></span>
+    <button id="copy-btn">copy</button>
+  </div>
+
+  <pre id="output"><span style="color:#333;font-family:system-ui;font-size:0.9rem;white-space:normal">Type above to generate ASCII art</span></pre>
+
+  <script>
+    // Big block font (5×7 ish) — each char is an array of 7 rows of 5 cols
+    // Characters: A-Z, 0-9, space, ! ? . , - _
+    const FONT = {
+      ' ': ['     ','     ','     ','     ','     ','     ','     '],
+      'A': [' ### ','#   #','#   #','#####','#   #','#   #','#   #'],
+      'B': ['#### ','#   #','#   #','#### ','#   #','#   #','#### '],
+      'C': [' ####','#    ','#    ','#    ','#    ','#    ',' ####'],
+      'D': ['#### ','#   #','#   #','#   #','#   #','#   #','#### '],
+      'E': ['#####','#    ','#    ','#### ','#    ','#    ','#####'],
+      'F': ['#####','#    ','#    ','#### ','#    ','#    ','#    '],
+      'G': [' ####','#    ','#    ','#  ##','#   #','#   #',' ####'],
+      'H': ['#   #','#   #','#   #','#####','#   #','#   #','#   #'],
+      'I': ['#####','  #  ','  #  ','  #  ','  #  ','  #  ','#####'],
+      'J': ['#####','    #','    #','    #','    #','#   #',' ### '],
+      'K': ['#   #','#  # ','# #  ','##   ','# #  ','#  # ','#   #'],
+      'L': ['#    ','#    ','#    ','#    ','#    ','#    ','#####'],
+      'M': ['#   #','## ##','# # #','#   #','#   #','#   #','#   #'],
+      'N': ['#   #','##  #','# # #','#  ##','#   #','#   #','#   #'],
+      'O': [' ### ','#   #','#   #','#   #','#   #','#   #',' ### '],
+      'P': ['#### ','#   #','#   #','#### ','#    ','#    ','#    '],
+      'Q': [' ### ','#   #','#   #','#   #','# # #','#  # ',' ## #'],
+      'R': ['#### ','#   #','#   #','#### ','# #  ','#  # ','#   #'],
+      'S': [' ####','#    ','#    ',' ### ','    #','    #','#### '],
+      'T': ['#####','  #  ','  #  ','  #  ','  #  ','  #  ','  #  '],
+      'U': ['#   #','#   #','#   #','#   #','#   #','#   #',' ### '],
+      'V': ['#   #','#   #','#   #','#   #','#   #',' # # ','  #  '],
+      'W': ['#   #','#   #','#   #','# # #','# # #','## ##','#   #'],
+      'X': ['#   #',' # # ','  #  ','  #  ','  #  ',' # # ','#   #'],
+      'Y': ['#   #','#   #',' # # ','  #  ','  #  ','  #  ','  #  '],
+      'Z': ['#####','    #','   # ','  #  ',' #   ','#    ','#####'],
+      '0': [' ### ','#  ##','# # #','## # ','#   #','#   #',' ### '],
+      '1': ['  #  ',' ##  ','  #  ','  #  ','  #  ','  #  ','#####'],
+      '2': [' ### ','#   #','    #','   # ','  #  ',' #   ','#####'],
+      '3': ['#### ','    #','    #','#### ','    #','    #','#### '],
+      '4': ['   # ','  ## ','# # #','#####','    #','    #','    #'],
+      '5': ['#####','#    ','#    ','#### ','    #','    #','#### '],
+      '6': [' ### ','#    ','#    ','#### ','#   #','#   #',' ### '],
+      '7': ['#####','    #','   # ','  #  ','  #  ',' #   ','#    '],
+      '8': [' ### ','#   #','#   #',' ### ','#   #','#   #',' ### '],
+      '9': [' ### ','#   #','#   #',' ####','    #','    #',' ### '],
+      '!': ['  #  ','  #  ','  #  ','  #  ','  #  ','     ','  #  '],
+      '?': [' ### ','#   #','    #','   # ','  #  ','     ','  #  '],
+      '.': ['     ','     ','     ','     ','     ',' ##  ',' ##  '],
+      ',': ['     ','     ','     ','     ','  ## ','  #  ',' #   '],
+      '-': ['     ','     ','     ','#####','     ','     ','     '],
+      '_': ['     ','     ','     ','     ','     ','     ','#####'],
+    };
+
+    const THEMES = [
+      { id: 'neon',    label: 'neon',    color: '#00ffcc' },
+      { id: 'fire',    label: 'fire',    color: '#ff6b2b' },
+      { id: 'violet',  label: 'violet',  color: '#b57bff' },
+      { id: 'ice',     label: 'ice',     color: '#7ecfff' },
+      { id: 'gold',    label: 'gold',    color: '#ffd166' },
+      { id: 'matrix',  label: 'matrix',  color: '#39ff14' },
+      { id: 'rose',    label: 'rose',    color: '#ff6188' },
+      { id: 'mono',    label: 'mono',    color: '#e0e0e0' },
+    ];
+
+    const CHARS = {
+      solid:  { on: '█', off: ' ' },
+      hash:   { on: '#', off: ' ' },
+      dot:    { on: '●', off: ' ' },
+      plus:   { on: '+', off: ' ' },
+    };
+
+    let currentTheme = THEMES[0];
+    let currentChar = 'hash';
+
+    // Build theme buttons
+    const tbContainer = document.getElementById('theme-buttons');
+    THEMES.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = 'theme' + (t.id === currentTheme.id ? ' active' : '');
+      btn.textContent = t.label;
+      btn.style.setProperty('--tc', t.color);
+      if (t.id === currentTheme.id) btn.style.color = t.color;
+      btn.addEventListener('click', () => {
+        currentTheme = t;
+        document.querySelectorAll('button.theme').forEach(b => {
+          b.classList.remove('active');
+          b.style.color = '';
+        });
+        btn.classList.add('active');
+        btn.style.color = t.color;
+        render();
+      });
+      tbContainer.appendChild(btn);
+    });
+
+    function textToAscii(text) {
+      const chars = text.toUpperCase().split('').map(c => FONT[c] || FONT[' ']);
+      const rows = 7;
+      const lines = [];
+      for (let r = 0; r < rows; r++) {
+        lines.push(chars.map(ch => (ch[r] || '     ').replace(/#/g, CHARS[currentChar].on).replace(/ /g, CHARS[currentChar].off)).join(' '));
+      }
+      return lines.join('\n');
+    }
+
+    const input = document.getElementById('text-input');
+    const output = document.getElementById('output');
+    const copyBtn = document.getElementById('copy-btn');
+    const charCount = document.getElementById('char-count');
+
+    function render() {
+      const val = input.value.trim();
+      charCount.textContent = val ? `${val.length}/12 chars` : '';
+      if (!val) {
+        output.innerHTML = '<span style="color:#333;font-family:system-ui;font-size:0.9rem;white-space:normal">Type above to generate ASCII art</span>';
+        output.style.color = '';
+        return;
+      }
+      output.style.color = currentTheme.color;
+      output.textContent = textToAscii(val);
+    }
+
+    input.addEventListener('input', render);
+
+    copyBtn.addEventListener('click', () => {
+      const val = input.value.trim();
+      if (!val) return;
+      navigator.clipboard.writeText(textToAscii(val)).then(() => {
+        copyBtn.textContent = 'copied!';
+        copyBtn.classList.add('copied');
+        setTimeout(() => { copyBtn.textContent = 'copy'; copyBtn.classList.remove('copied'); }, 1500);
+      });
+    });
+
+    // Focus input on load
+    input.focus();
+  </script>
+</body>
+</html>
